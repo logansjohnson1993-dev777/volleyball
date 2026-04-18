@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Volleyball Stat Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0d0f14; --surface:#161a23; --surface2:#1e2330; --border:#2a3045;
+  --accent:#e8ff47; --accent2:#ff6b35; --red:#ff4757; --green:#2ed573;
+  --blue:#70a1ff; --purple:#c084fc; --text:#eef0f8; --muted:#6b7494; --r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+.screen{display:none;flex-direction:column;min-height:100vh;}
+.screen.active{display:flex;}
+.slabel{font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+
+/* SETUP */
+#setup{padding:36px 22px 28px;gap:24px;}
+.logo h1{font-family:'Bebas Neue',sans-serif;font-size:48px;letter-spacing:3px;color:var(--accent);line-height:1;text-align:center;}
+.logo p{color:var(--muted);font-size:12px;letter-spacing:1px;text-transform:uppercase;text-align:center;margin-top:4px;}
+input[type=text],input[type=date]{width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:13px 15px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;outline:none;transition:border-color .2s;}
+input:focus{border-color:var(--accent);}
+input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.7);}
+.player-list{display:flex;flex-direction:column;gap:7px;}
+.player-row{display:flex;gap:7px;align-items:center;}
+.player-row input{flex:1;}
+.pnum{width:30px;height:30px;background:var(--surface2);border:1.5px solid var(--border);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);flex-shrink:0;}
+.btn-rm{width:38px;height:38px;background:var(--surface2);border:1.5px solid var(--border);border-radius:9px;color:var(--muted);font-size:15px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:all .15s;}
+.btn-rm:hover{border-color:var(--red);color:var(--red);}
+.btn-add{display:flex;align-items:center;gap:8px;background:none;border:1.5px dashed var(--border);border-radius:var(--r);padding:11px 15px;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer;transition:all .2s;width:100%;margin-top:6px;}
+.btn-add:hover{border-color:var(--accent);color:var(--accent);}
+.sheets-input-wrap{display:flex;flex-direction:column;gap:7px;}
+.sheets-status{font-size:11px;padding:3px 0;min-height:16px;}
+.sheets-status.ok{color:var(--green);}
+.sheets-status.err{color:var(--red);}
+.sheets-status.pending{color:var(--muted);}
+.btn-start{background:var(--accent);color:#0d0f14;border:none;border-radius:var(--r);padding:15px;font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;cursor:pointer;width:100%;margin-top:auto;transition:all .15s;}
+.btn-start:active{transform:translateY(1px);}
+
+/* TRACKER */
+#tracker{padding:0;}
+.t-header{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:20;}
+.t-header .opp{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1px;color:var(--accent);}
+.t-header .meta{font-size:10px;color:var(--muted);margin-top:1px;}
+.score-box{display:flex;align-items:center;gap:5px;background:var(--surface2);border-radius:9px;padding:7px 10px;flex-shrink:0;}
+.score-box .sv{font-family:'Bebas Neue',sans-serif;font-size:26px;line-height:1;min-width:22px;text-align:center;}
+.sv-us{color:var(--accent);}.sv-th{color:var(--muted);}.score-sep{color:var(--border);font-size:18px;}
+.score-btns{display:flex;flex-direction:column;gap:3px;}
+.sbtn{background:var(--border);border:none;border-radius:4px;color:var(--text);font-size:9px;padding:2px 5px;cursor:pointer;font-family:'DM Sans',sans-serif;line-height:1.4;transition:background .15s;}
+.sbtn:hover{background:var(--accent);color:#0d0f14;}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:background .3s;}
+.sync-dot.syncing{background:var(--accent);animation:pulse .8s infinite;}
+.sync-dot.ok{background:var(--green);}
+.sync-dot.err{background:var(--red);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+/* LINEUP BAR */
+.lineup-bar{background:var(--surface);border-bottom:2px solid var(--accent);padding:9px 14px;display:flex;flex-direction:column;gap:7px;}
+.lineup-header{display:flex;align-items:center;justify-content:space-between;}
+.lineup-label{font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--accent);}
+.lineup-count{font-size:10px;color:var(--muted);}
+.lineup-pills{display:flex;flex-wrap:wrap;gap:6px;}
+.lineup-pill{padding:6px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--bg);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap;}
+.lineup-pill.on{background:rgba(232,255,71,.12);border-color:var(--accent);color:var(--accent);}
+
+.rally-bar{background:var(--surface2);border-bottom:2px solid var(--border);padding:10px 14px;display:flex;flex-direction:column;gap:9px;}
+.rally-row{display:flex;align-items:center;gap:8px;}
+.rr-label{font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);min-width:58px;flex-shrink:0;}
+.toggle-group{display:flex;gap:6px;flex-wrap:wrap;}
+.tgl{padding:7px 14px;border-radius:8px;border:1.5px solid var(--border);background:var(--bg);color:var(--muted);font-size:12px;font-family:'DM Sans',sans-serif;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap;}
+.tgl.srv-us.on{background:var(--accent);border-color:var(--accent);color:#0d0f14;}
+.tgl.srv-them.on{background:var(--surface);border-color:var(--purple);color:var(--purple);}
+.tgl.out-pt.on{background:var(--green);border-color:var(--green);color:#0d0f14;}
+.tgl.out-so.on{background:var(--red);border-color:var(--red);color:#fff;}
+.tgl.err-us.on{background:rgba(255,71,87,.18);border-color:var(--red);color:var(--red);}
+.tgl.err-them.on{background:rgba(46,213,115,.15);border-color:var(--green);color:var(--green);}
+.tgl.err-no.on{background:var(--surface);border-color:var(--muted);color:var(--text);}
+
+.set-bar{display:flex;gap:6px;padding:8px 14px;background:var(--surface);border-bottom:1px solid var(--border);align-items:center;overflow-x:auto;}
+.set-btn{padding:4px 12px;border-radius:20px;border:1.5px solid var(--border);background:none;color:var(--muted);font-size:11px;font-family:'DM Sans',sans-serif;font-weight:500;cursor:pointer;transition:all .15s;white-space:nowrap;flex-shrink:0;}
+.set-btn.active{background:var(--accent);border-color:var(--accent);color:#0d0f14;font-weight:600;}
+.new-set-btn{flex-shrink:0;margin-left:auto;padding:4px 10px;border-radius:20px;border:1.5px dashed var(--border);background:none;color:var(--muted);font-size:11px;font-family:'DM Sans',sans-serif;cursor:pointer;transition:all .15s;}
+.new-set-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+.players-scroll{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px;padding-bottom:90px;}
+
+/* Player cards — dimmed when off court */
+.player-card{background:var(--surface2);border:2px solid var(--border);border-radius:var(--r);overflow:hidden;transition:border-color .15s,opacity .2s;}
+.player-card.has-events{border-color:rgba(232,255,71,.4);}
+.player-card.off-court{opacity:.35;pointer-events:none;}
+.card-header{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--surface);border-bottom:1px solid var(--border);}
+.card-name{font-size:14px;font-weight:600;}
+.card-tally{font-size:10px;color:var(--muted);}
+.event-pills{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;}
+.ep{padding:7px 11px;border-radius:8px;border:1.5px solid var(--border);background:var(--bg);color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.3px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:4px;}
+.ep:hover{border-color:var(--text);color:var(--text);}
+.ep.on{border-color:var(--accent);background:rgba(232,255,71,.1);color:var(--accent);}
+.ep .eico{font-size:13px;}
+
+.log-bar{position:fixed;bottom:0;left:0;right:0;padding:10px 14px;background:var(--bg);border-top:1px solid var(--border);display:flex;gap:8px;z-index:30;}
+.log-btn{flex:1;background:var(--accent2);color:#fff;border:none;border-radius:var(--r);padding:14px;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;cursor:pointer;transition:all .15s;opacity:.35;pointer-events:none;}
+.log-btn.ready{opacity:1;pointer-events:all;}
+.log-btn.ready:active{transform:scale(.98);}
+.dash-btn{background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:14px 16px;font-size:18px;cursor:pointer;flex-shrink:0;transition:all .15s;}
+.dash-btn:hover{border-color:var(--accent);}
+
+.log-flash{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.8);color:#0d0f14;font-family:'Bebas Neue',sans-serif;font-size:34px;letter-spacing:3px;padding:14px 36px;border-radius:14px;z-index:100;opacity:0;pointer-events:none;transition:all .15s;}
+.log-flash.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+.log-flash.synced{background:var(--green);}
+.log-flash.local{background:var(--accent);}
+
+/* DASHBOARD */
+#dashboard{padding:0;}
+.d-header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px;display:flex;align-items:center;justify-content:space-between;}
+.d-header h2{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;color:var(--accent);}
+.tab-bar{display:flex;background:var(--surface);border-bottom:1px solid var(--border);}
+.tab{flex:1;padding:11px 0;text-align:center;font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.d-body{padding:14px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;flex:1;}
+.stat-card{background:var(--surface2);border-radius:var(--r);border:1px solid var(--border);padding:14px;}
+.stat-card h3{font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:12px;}
+.big-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.big-stat{text-align:center;}
+.big-stat .val{font-family:'Bebas Neue',sans-serif;font-size:34px;color:var(--accent);line-height:1;}
+.big-stat .lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px;}
+.p-row{display:flex;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);gap:8px;}
+.p-row:last-child{border-bottom:none;}
+.p-row-name{min-width:72px;font-size:13px;font-weight:600;}
+.pills{display:flex;gap:5px;flex-wrap:wrap;}
+.pill{padding:3px 7px;border-radius:20px;font-size:10px;font-weight:600;}
+.pill.k{background:rgba(46,213,115,.15);color:var(--green);}
+.pill.e{background:rgba(255,71,87,.15);color:var(--red);}
+.pill.a{background:rgba(232,255,71,.15);color:var(--accent);}
+.pill.d{background:rgba(112,161,255,.15);color:var(--blue);}
+.pill.b{background:rgba(255,107,53,.15);color:var(--accent2);}
+.pill.rc{background:rgba(192,132,252,.15);color:var(--purple);}
+.pill.st{background:rgba(112,161,255,.12);color:var(--blue);}
+.log-list{display:flex;flex-direction:column;gap:7px;}
+.log-item{background:var(--surface);border-radius:9px;padding:10px 12px;border-left:3px solid var(--border);}
+.log-item.err-us{border-left-color:var(--red);}
+.log-item.err-them{border-left-color:var(--green);}
+.log-item.err-none{border-left-color:var(--border);}
+.log-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.log-badge{font-size:10px;font-weight:600;padding:2px 7px;border-radius:6px;white-space:nowrap;}
+.badge-srv-us{background:rgba(232,255,71,.12);color:var(--accent);}
+.badge-srv-them{background:rgba(192,132,252,.12);color:var(--purple);}
+.badge-pt{background:rgba(46,213,115,.15);color:var(--green);}
+.badge-so{background:rgba(255,71,87,.15);color:var(--red);}
+.badge-err-us{background:rgba(255,71,87,.15);color:var(--red);}
+.badge-err-them{background:rgba(46,213,115,.15);color:var(--green);}
+.badge-unsynced{background:rgba(255,107,53,.15);color:var(--accent2);font-size:9px;}
+.badge-lineup{background:rgba(112,161,255,.12);color:var(--blue);}
+.log-meta{font-size:10px;color:var(--muted);margin-left:auto;}
+.log-events{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+.log-ep{font-size:10px;color:var(--muted);background:var(--surface2);padding:2px 7px;border-radius:6px;}
+.log-ep span{color:var(--text);font-weight:600;}
+.li-undo{background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;padding:0 2px;transition:color .15s;}
+.li-undo:hover{color:var(--red);}
+.nav-btns{display:flex;gap:8px;padding:11px 14px;background:var(--surface);border-top:1px solid var(--border);}
+.nav-btn{flex:1;padding:12px;border-radius:var(--r);border:1.5px solid var(--border);background:var(--surface2);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;text-align:center;}
+.nav-btn.ac{background:var(--accent);color:#0d0f14;border-color:var(--accent);}
+.tab-content{display:none;}
+.tab-content.active{display:flex;flex-direction:column;gap:14px;}
+.empty{text-align:center;padding:36px 16px;color:var(--muted);font-size:13px;}
+.empty .ico{font-size:32px;margin-bottom:8px;}
+.err-stat-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.err-stat-row:last-child{border-bottom:none;}
+.err-val{font-family:'Bebas Neue',sans-serif;font-size:22px;}
+.sync-card{background:var(--surface2);border-radius:var(--r);border:1px solid var(--border);padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:12px;}
+.sync-card .sdot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.sync-card.ok .sdot{background:var(--green);}
+.sync-card.err .sdot{background:var(--red);}
+.sync-card.off .sdot{background:var(--muted);}
+.sync-card .smsg{color:var(--muted);}
+.sync-card .scount{margin-left:auto;font-size:11px;color:var(--muted);}
+.retry-btn{background:none;border:1px solid var(--accent2);border-radius:6px;color:var(--accent2);font-size:10px;padding:3px 8px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;white-space:nowrap;transition:all .15s;}
+.retry-btn:hover{background:var(--accent2);color:#fff;}
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div class="screen active" id="setup">
+  <div class="logo"><h1>VOLLEY<br>STATS</h1><p>Sideline Tracker</p></div>
+  <div>
+    <div class="slabel">Match Info</div>
+    <div style="display:flex;flex-direction:column;gap:7px;">
+      <input type="text" id="opponent" placeholder="Opponent name"/>
+      <input type="date" id="matchDate"/>
+    </div>
+  </div>
+  <div>
+    <div class="slabel">Roster</div>
+    <div class="player-list" id="playerList"></div>
+    <button class="btn-add" id="addPlayerBtn">＋ Add player</button>
+  </div>
+  <div>
+    <div class="slabel">Google Sheets Sync</div>
+    <div class="sheets-input-wrap">
+      <input type="text" id="sheetsUrl" placeholder="Paste your Apps Script web app URL"/>
+      <div class="sheets-status pending" id="sheetsStatus">Paste your deployed web app URL above</div>
+    </div>
+  </div>
+  <button class="btn-start" id="startBtn">START MATCH →</button>
+</div>
+
+<!-- TRACKER -->
+<div class="screen" id="tracker">
+  <div class="t-header">
+    <div>
+      <div class="opp" id="hdr-opp">vs. Opponent</div>
+      <div class="meta" id="hdr-meta">Set 1 · Rally 1</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="sync-dot" id="syncDot" title="Sheets sync status"></div>
+      <div class="score-box">
+        <div>
+          <div style="font-size:8px;color:var(--muted);text-align:center;letter-spacing:1px;">US</div>
+          <div class="sv sv-us" id="sc-us">0</div>
+        </div>
+        <div class="score-sep">–</div>
+        <div>
+          <div style="font-size:8px;color:var(--muted);text-align:center;letter-spacing:1px;">THEM</div>
+          <div class="sv sv-th" id="sc-th">0</div>
+        </div>
+        <div class="score-btns">
+          <button class="sbtn" onclick="adjScore('us',1)">+US</button>
+          <button class="sbtn" onclick="adjScore('them',1)">+TH</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LINEUP BAR — persistent, stays set between rallies -->
+  <div class="lineup-bar">
+    <div class="lineup-header">
+      <span class="lineup-label">On Court</span>
+      <span class="lineup-count" id="lineupCount">0 of 0 selected</span>
+    </div>
+    <div class="lineup-pills" id="lineupPills"></div>
+  </div>
+
+  <div class="rally-bar">
+    <div class="rally-row">
+      <div class="rr-label">Serving</div>
+      <div class="toggle-group">
+        <button class="tgl srv-us"   id="tgl-srv-us"   onclick="pick('serving','us')">🏐 Us</button>
+        <button class="tgl srv-them" id="tgl-srv-them" onclick="pick('serving','them')">🏐 Them</button>
+      </div>
+    </div>
+    <div class="rally-row">
+      <div class="rr-label">Outcome</div>
+      <div class="toggle-group">
+        <button class="tgl out-pt" id="tgl-out-pt" onclick="pick('outcome','point')">📈 Our Point</button>
+        <button class="tgl out-so" id="tgl-out-so" onclick="pick('outcome','sideout')">📉 Side-out</button>
+      </div>
+    </div>
+    <div class="rally-row">
+      <div class="rr-label">Error</div>
+      <div class="toggle-group">
+        <button class="tgl err-us"   id="tgl-err-us"   onclick="pick('error','us')">Our Error</button>
+        <button class="tgl err-them" id="tgl-err-them" onclick="pick('error','them')">Their Error</button>
+        <button class="tgl err-no"   id="tgl-err-no"   onclick="pick('error','none')">No Error</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="set-bar" id="setBar">
+    <button class="set-btn active" data-set="1">Set 1</button>
+    <button class="new-set-btn" id="newSetBtn">+ New Set</button>
+  </div>
+
+  <div class="players-scroll" id="playerCards"></div>
+
+  <div class="log-bar">
+    <button class="log-btn" id="logBtn">LOG RALLY</button>
+    <button class="dash-btn" onclick="openDash()">📊</button>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="screen" id="dashboard">
+  <div class="d-header">
+    <div>
+      <div style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;">Match Summary</div>
+      <h2 id="dash-title">STATS</h2>
+    </div>
+    <button class="nav-btn" style="flex:0;padding:9px 14px;font-size:11px;" onclick="exportCSV()">⬇ CSV</button>
+  </div>
+  <div class="tab-bar">
+    <div class="tab active" data-tab="overview">Overview</div>
+    <div class="tab" data-tab="players">Players</div>
+    <div class="tab" data-tab="errors">Errors</div>
+    <div class="tab" data-tab="log">Log</div>
+  </div>
+  <div class="d-body">
+    <div class="tab-content active" id="tab-overview"></div>
+    <div class="tab-content" id="tab-players"></div>
+    <div class="tab-content" id="tab-errors"></div>
+    <div class="tab-content" id="tab-log"></div>
+  </div>
+  <div class="nav-btns">
+    <button class="nav-btn" onclick="showScreen('tracker')">← Tracker</button>
+    <button class="nav-btn ac" onclick="exportCSV()">Export CSV</button>
+  </div>
+</div>
+
+<div class="log-flash" id="logFlash">LOGGED ✓</div>
+
+<script>
+const EVENTS=[
+  {id:'serve',  label:'Serve',   ico:'🏐'},
+  {id:'kill',   label:'Kill',    ico:'💥'},
+  {id:'block',  label:'Block',   ico:'🛡️'},
+  {id:'dig',    label:'Dig',     ico:'🤸'},
+  {id:'receive',label:'Receive', ico:'🙌'},
+  {id:'set',    label:'Set',     ico:'👆'},
+];
+
+let R={serving:null,outcome:null,error:null};
+let PE={};
+
+// courtLineup persists across rallies — only changes when user taps a pill
+let courtLineup=new Set();
+
+let S={
+  opponent:'',date:'',players:[],
+  currentSet:1,rallyCount:1,
+  scores:{us:0,them:0},
+  sheetsUrl:'',
+  rallies:[],events:[],
+  unsynced:[],
+  rallyId:1,eventId:1,
+  matchId:'M'+Date.now()
+};
+
+// ── SETUP ──────────────────────────────────────────────
+function initSetup(){S.players=['','','','','',''];renderPlayerList();}
+function renderPlayerList(){
+  const el=document.getElementById('playerList');el.innerHTML='';
+  S.players.forEach((p,i)=>{
+    const r=document.createElement('div');r.className='player-row';
+    r.innerHTML=`<div class="pnum">${i+1}</div>
+      <input type="text" placeholder="Player name" value="${p}" oninput="S.players[${i}]=this.value"/>
+      <button class="btn-rm" onclick="rmPlayer(${i})">✕</button>`;
+    el.appendChild(r);
+  });
+}
+function rmPlayer(i){S.players.splice(i,1);renderPlayerList();}
+document.getElementById('addPlayerBtn').onclick=()=>{
+  if(S.players.length>=12)return;
+  S.players.push('');renderPlayerList();
+  document.querySelectorAll('#playerList input')[S.players.length-1].focus();
+};
+
+document.getElementById('sheetsUrl').oninput=function(){
+  const url=this.value.trim();
+  const st=document.getElementById('sheetsStatus');
+  if(!url){st.className='sheets-status pending';st.textContent='Paste your deployed web app URL above';return;}
+  if(url.includes('script.google.com')){st.className='sheets-status ok';st.textContent='✓ URL looks good';}
+  else{st.className='sheets-status err';st.textContent='⚠ Should be a script.google.com URL';}
+};
+
+document.getElementById('startBtn').onclick=()=>{
+  const opp=document.getElementById('opponent').value.trim();
+  const dt=document.getElementById('matchDate').value;
+  const pl=S.players.map(p=>p.trim()).filter(Boolean);
+  if(!opp){document.getElementById('opponent').focus();return;}
+  if(pl.length<2){alert('Add at least 2 players.');return;}
+  S.opponent=opp;
+  S.date=dt||new Date().toISOString().split('T')[0];
+  S.players=pl;
+  S.sheetsUrl=document.getElementById('sheetsUrl').value.trim();
+  // Default all players on court
+  courtLineup=new Set(S.players);
+  resetRally();buildLineupPills();buildPlayerCards();updateHeader();
+  setSyncDot(S.sheetsUrl?'idle':'off');
+  showScreen('tracker');
+};
+
+// ── LINEUP ─────────────────────────────────────────────
+function buildLineupPills(){
+  const wrap=document.getElementById('lineupPills');
+  wrap.innerHTML='';
+  S.players.forEach(name=>{
+    const btn=document.createElement('button');
+    btn.className='lineup-pill'+(courtLineup.has(name)?' on':'');
+    btn.textContent=name;
+    btn.onclick=()=>toggleLineup(name,btn);
+    wrap.appendChild(btn);
+  });
+  updateLineupCount();
+}
+
+function toggleLineup(name,btn){
+  if(courtLineup.has(name)){
+    courtLineup.delete(name);
+    btn.classList.remove('on');
+  } else {
+    courtLineup.add(name);
+    btn.classList.add('on');
+  }
+  updateLineupCount();
+  // Update player card dim state without rebuilding cards
+  S.players.forEach(p=>{
+    const card=document.getElementById('card-'+cssId(p));
+    if(card) card.classList.toggle('off-court',!courtLineup.has(p));
+  });
+}
+
+function updateLineupCount(){
+  document.getElementById('lineupCount').textContent=
+    `${courtLineup.size} of ${S.players.length} on court`;
+}
+
+// ── SYNC ───────────────────────────────────────────────
+function setSyncDot(state){
+  const dot=document.getElementById('syncDot');
+  dot.className='sync-dot';
+  if(state==='syncing')dot.classList.add('syncing');
+  else if(state==='ok')dot.classList.add('ok');
+  else if(state==='err')dot.classList.add('err');
+}
+
+async function syncToSheets(rally,events){
+  if(!S.sheetsUrl)return;
+  setSyncDot('syncing');
+  try{
+    await fetch(S.sheetsUrl,{
+      method:'POST',
+      mode:'no-cors',
+      body:JSON.stringify({rally,events})
+    });
+    S.unsynced=S.unsynced.filter(id=>id!==rally.rally_id);
+    setSyncDot('ok');
+    setTimeout(()=>setSyncDot('idle'),2000);
+  }catch(err){
+    console.warn('Sync failed:',err);
+    S.unsynced.push(rally.rally_id);
+    setSyncDot('err');
+  }
+}
+
+async function retrySync(){
+  const toRetry=S.rallies.filter(r=>S.unsynced.includes(r.rally_id));
+  for(const rally of toRetry){
+    const evs=S.events.filter(e=>e.rally_id===rally.rally_id);
+    await syncToSheets(rally,evs);
+  }
+}
+
+// ── RALLY CONTROLS ─────────────────────────────────────
+const TGL_MAP={
+  serving:['tgl-srv-us','tgl-srv-them'],
+  outcome:['tgl-out-pt','tgl-out-so'],
+  error:  ['tgl-err-us','tgl-err-them','tgl-err-no']
+};
+const TGL_VALS={
+  'tgl-srv-us':'us','tgl-srv-them':'them',
+  'tgl-out-pt':'point','tgl-out-so':'sideout',
+  'tgl-err-us':'us','tgl-err-them':'them','tgl-err-no':'none'
+};
+
+function pick(group,val){
+  R[group]=R[group]===val?null:val;
+  TGL_MAP[group].forEach(id=>{
+    document.getElementById(id).classList.toggle('on',TGL_VALS[id]===R[group]);
+  });
+  checkReady();
+}
+
+function checkReady(){
+  document.getElementById('logBtn').classList.toggle('ready',!!(R.serving&&R.outcome));
+}
+
+// ── PLAYER CARDS ───────────────────────────────────────
+function cssId(n){return n.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'');}
+
+function resetRally(){
+  R={serving:null,outcome:null,error:null};
+  PE={};S.players.forEach(p=>{PE[p]=new Set();});
+  document.querySelectorAll('.tgl').forEach(b=>b.classList.remove('on'));
+  document.getElementById('logBtn').classList.remove('ready');
+}
+
+function buildPlayerCards(){
+  const wrap=document.getElementById('playerCards');wrap.innerHTML='';
+  S.players.forEach(name=>{
+    const sel=PE[name]||new Set();
+    const offCourt=!courtLineup.has(name);
+    const card=document.createElement('div');
+    card.className='player-card'+(sel.size>0?' has-events':'')+(offCourt?' off-court':'');
+    card.id='card-'+cssId(name);
+    card.innerHTML=`
+      <div class="card-header">
+        <span class="card-name">${name}</span>
+        <span class="card-tally" id="tally-${cssId(name)}">${sel.size>0?sel.size+' event'+(sel.size>1?'s':''):'—'}</span>
+      </div>
+      <div class="event-pills">
+        ${EVENTS.map(ev=>`
+          <button class="ep${sel.has(ev.id)?' on':''}" id="ep-${cssId(name)}-${ev.id}" onclick="toggleEvent('${name}','${ev.id}')">
+            <span class="eico">${ev.ico}</span>${ev.label}
+          </button>`).join('')}
+      </div>`;
+    wrap.appendChild(card);
+  });
+}
+
+function toggleEvent(name,evId){
+  const sel=PE[name];
+  if(sel.has(evId))sel.delete(evId);else sel.add(evId);
+  document.getElementById('card-'+cssId(name)).classList.toggle('has-events',sel.size>0);
+  document.getElementById('tally-'+cssId(name)).textContent=sel.size>0?sel.size+' event'+(sel.size>1?'s':''):'—';
+  EVENTS.forEach(ev=>{
+    const b=document.getElementById('ep-'+cssId(name)+'-'+ev.id);
+    if(b)b.classList.toggle('on',sel.has(ev.id));
+  });
+}
+
+// ── LOG ────────────────────────────────────────────────
+document.getElementById('logBtn').onclick=()=>{
+  if(!R.serving||!R.outcome)return;
+
+  const lineupSnapshot=[...courtLineup].join(',');
+
+  const rally={
+    rally_id:'R'+S.rallyId++,
+    match_id:S.matchId,
+    set_number:S.currentSet,
+    rally_number:S.rallyCount,
+    score_us:S.scores.us,
+    score_them:S.scores.them,
+    serving_team:R.serving,
+    outcome:R.outcome,
+    error:R.error||'none',
+    opponent:S.opponent,
+    date:S.date,
+    lineup:lineupSnapshot
+  };
+  S.rallies.push(rally);
+
+  if(R.outcome==='point')S.scores.us++;else S.scores.them++;
+  S.rallyCount++;
+
+  const rallyEvents=[];
+  S.players.forEach(name=>{
+    (PE[name]||new Set()).forEach(evId=>{
+      const ev={
+        event_id:'E'+S.eventId++,
+        rally_id:rally.rally_id,
+        match_id:S.matchId,
+        set_number:S.currentSet,
+        rally_number:rally.rally_number,
+        player:name,
+        event_type:EVENTS.find(e=>e.id===evId)?.label||evId,
+        serving_team:R.serving,
+        outcome:R.outcome,
+        error:R.error||'none',
+        on_court:courtLineup.has(name)?'yes':'no',
+        timestamp:new Date().toISOString()
+      };
+      S.events.push(ev);
+      rallyEvents.push(ev);
+    });
+  });
+
+  const fl=document.getElementById('logFlash');
+  fl.textContent=S.sheetsUrl?'SYNCING...':'LOGGED ✓';
+  fl.className='log-flash local show';
+  setTimeout(()=>fl.classList.remove('show'),900);
+
+  syncToSheets(rally,rallyEvents).then(()=>{
+    if(S.sheetsUrl){
+      fl.textContent='SYNCED ✓';
+      fl.className='log-flash synced show';
+      setTimeout(()=>fl.classList.remove('show'),800);
+    }
+  });
+
+  resetRally();buildPlayerCards();updateHeader();
+};
+
+// ── SCORE / SET ────────────────────────────────────────
+function adjScore(side,d){S.scores[side]=Math.max(0,S.scores[side]+d);updateHeader();}
+function updateHeader(){
+  document.getElementById('hdr-opp').textContent='vs. '+S.opponent;
+  document.getElementById('hdr-meta').textContent=`Set ${S.currentSet} · Rally ${S.rallyCount}`;
+  document.getElementById('sc-us').textContent=S.scores.us;
+  document.getElementById('sc-th').textContent=S.scores.them;
+}
+document.getElementById('newSetBtn').onclick=()=>{
+  S.currentSet++;S.scores.us=0;S.scores.them=0;S.rallyCount=1;
+  const bar=document.getElementById('setBar'),nb=document.getElementById('newSetBtn');
+  const btn=document.createElement('button');
+  btn.className='set-btn';btn.dataset.set=S.currentSet;btn.textContent='Set '+S.currentSet;
+  btn.onclick=()=>{S.currentSet=+btn.dataset.set;document.querySelectorAll('.set-btn').forEach(b=>b.classList.toggle('active',b.dataset.set==S.currentSet));};
+  bar.insertBefore(btn,nb);
+  document.querySelectorAll('.set-btn').forEach(b=>b.classList.toggle('active',b.dataset.set==S.currentSet));
+  updateHeader();
+};
+
+// ── DASHBOARD ──────────────────────────────────────────
+function openDash(){renderDash();showScreen('dashboard');}
+function renderDash(){
+  document.getElementById('dash-title').textContent='vs. '+S.opponent.toUpperCase();
+  const tr=S.rallies.length,pts=S.rallies.filter(r=>r.outcome==='point').length,so=tr-pts;
+  const wp=tr?Math.round(pts/tr*100):0;
+  const weSrv=S.rallies.filter(r=>r.serving_team==='us');
+  const thSrv=S.rallies.filter(r=>r.serving_team==='them');
+  const weSrvPts=weSrv.filter(r=>r.outcome==='point').length;
+  const thSrvPts=thSrv.filter(r=>r.outcome==='point').length;
+  const weSrvPct=weSrv.length?Math.round(weSrvPts/weSrv.length*100):0;
+  const soRate=thSrv.length?Math.round((thSrv.length-thSrvPts)/thSrv.length*100):0;
+  const unsyncedCount=S.unsynced.length;
+
+  const syncCardHtml=S.sheetsUrl
+    ?`<div class="sync-card ${unsyncedCount>0?'err':'ok'}">
+        <div class="sdot"></div>
+        <div class="smsg">${unsyncedCount>0?`${unsyncedCount} rally${unsyncedCount>1?'ies':''} not yet synced`:'All rallies synced to Sheets'}</div>
+        ${unsyncedCount>0?`<button class="retry-btn" onclick="retrySync()">Retry</button>`:''}
+        <div class="scount">${tr} total</div>
+      </div>`
+    :`<div class="sync-card off"><div class="sdot"></div><div class="smsg">No Sheets URL configured — export CSV to save data</div></div>`;
+
+  document.getElementById('tab-overview').innerHTML=`
+    ${syncCardHtml}
+    <div class="stat-card"><h3>Match Overview</h3><div class="big-stats">
+      <div class="big-stat"><div class="val">${tr}</div><div class="lbl">Rallies</div></div>
+      <div class="big-stat"><div class="val">${wp}%</div><div class="lbl">Win Rate</div></div>
+      <div class="big-stat"><div class="val">${S.events.length}</div><div class="lbl">Events</div></div>
+    </div></div>
+    <div class="stat-card"><h3>Rally Outcomes</h3><div style="display:flex;gap:16px;">
+      <div style="flex:1;text-align:center;"><div style="font-family:'Bebas Neue';font-size:30px;color:var(--green)">${pts}</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Points Won</div></div>
+      <div style="width:1px;background:var(--border)"></div>
+      <div style="flex:1;text-align:center;"><div style="font-family:'Bebas Neue';font-size:30px;color:var(--red)">${so}</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Side-outs</div></div>
+    </div></div>
+    <div class="stat-card"><h3>Serving Splits</h3>
+      <div class="err-stat-row"><span>🏐 Our serve → point rate</span><span class="err-val" style="color:var(--accent)">${weSrvPct}%</span></div>
+      <div class="err-stat-row"><span>🏐 Their serve → side-out rate</span><span class="err-val" style="color:var(--purple)">${soRate}%</span></div>
+    </div>`;
+
+  // Players tab — add court time stat
+  const pRows=S.players.map(name=>{
+    const pe=S.events.filter(e=>e.player===name);
+    const ralliesOnCourt=S.rallies.filter(r=>r.lineup&&r.lineup.split(',').map(s=>s.trim()).includes(name)).length;
+    const ct=t=>pe.filter(e=>e.event_type===t).length;
+    const k=ct('Kill'),a=ct('Serve'),d=ct('Dig'),b=ct('Block'),rc=ct('Receive'),st=ct('Set');
+    return`<div class="p-row">
+      <div class="p-row-name">${name}</div>
+      <div class="pills">
+        ${ralliesOnCourt?`<span class="pill" style="background:rgba(112,161,255,.12);color:var(--blue)">Court:${ralliesOnCourt}</span>`:''}
+        ${k?`<span class="pill k">Kill:${k}</span>`:''}
+        ${a?`<span class="pill a">Srv:${a}</span>`:''}
+        ${d?`<span class="pill d">Dig:${d}</span>`:''}
+        ${b?`<span class="pill b">Blk:${b}</span>`:''}
+        ${rc?`<span class="pill rc">Rcv:${rc}</span>`:''}
+        ${st?`<span class="pill st">Set:${st}</span>`:''}
+      </div></div>`;
+  }).join('');
+  document.getElementById('tab-players').innerHTML=`<div class="stat-card"><h3>Player Stats</h3>${pRows||'<div class="empty"><div class="ico">📊</div>No events yet</div>'}</div>`;
+
+  const ourErrs=S.rallies.filter(r=>r.error==='us').length;
+  const theirErrs=S.rallies.filter(r=>r.error==='them').length;
+  const noErr=S.rallies.filter(r=>r.error==='none'||!r.error).length;
+  const ourErrWeSrv=S.rallies.filter(r=>r.error==='us'&&r.serving_team==='us').length;
+  const ourErrThSrv=S.rallies.filter(r=>r.error==='us'&&r.serving_team==='them').length;
+  const thErrWeSrv=S.rallies.filter(r=>r.error==='them'&&r.serving_team==='us').length;
+  const thErrThSrv=S.rallies.filter(r=>r.error==='them'&&r.serving_team==='them').length;
+  document.getElementById('tab-errors').innerHTML=`
+    <div class="stat-card"><h3>Error Summary</h3>
+      <div class="err-stat-row"><span style="color:var(--red)">Our errors</span><span class="err-val" style="color:var(--red)">${ourErrs}</span></div>
+      <div class="err-stat-row"><span style="color:var(--green)">Their errors</span><span class="err-val" style="color:var(--green)">${theirErrs}</span></div>
+      <div class="err-stat-row"><span style="color:var(--muted)">No error</span><span class="err-val" style="color:var(--muted)">${noErr}</span></div>
+    </div>
+    <div class="stat-card"><h3>Our Errors by Situation</h3>
+      <div class="err-stat-row"><span>While we were serving</span><span class="err-val" style="color:var(--red)">${ourErrWeSrv}</span></div>
+      <div class="err-stat-row"><span>While they were serving</span><span class="err-val" style="color:var(--red)">${ourErrThSrv}</span></div>
+    </div>
+    <div class="stat-card"><h3>Their Errors by Situation</h3>
+      <div class="err-stat-row"><span>While we were serving</span><span class="err-val" style="color:var(--green)">${thErrWeSrv}</span></div>
+      <div class="err-stat-row"><span>While they were serving</span><span class="err-val" style="color:var(--green)">${thErrThSrv}</span></div>
+    </div>`;
+
+  const logItems=[...S.rallies].reverse().map(rally=>{
+    const re=S.events.filter(e=>e.rally_id===rally.rally_id);
+    const errClass=rally.error==='us'?'err-us':rally.error==='them'?'err-them':'err-none';
+    const srvB=rally.serving_team==='us'?'<span class="log-badge badge-srv-us">🏐 We Serve</span>':'<span class="log-badge badge-srv-them">🏐 They Serve</span>';
+    const outB=rally.outcome==='point'?'<span class="log-badge badge-pt">📈 Our Point</span>':'<span class="log-badge badge-so">📉 Side-out</span>';
+    const errB=rally.error==='us'?'<span class="log-badge badge-err-us">⚠ Our Error</span>':rally.error==='them'?'<span class="log-badge badge-err-them">⚠ Their Error</span>':'';
+    const lineupB=rally.lineup?`<span class="log-badge badge-lineup">👥 ${rally.lineup.split(',').length} on court</span>`:'';
+    const unsyncB=S.unsynced.includes(rally.rally_id)?'<span class="log-badge badge-unsynced">⟳ unsynced</span>':'';
+    const epHtml=re.length?re.map(e=>`<span class="log-ep"><span>${e.player}</span> ${e.event_type}</span>`).join(''):'<span style="font-size:10px;color:var(--muted);font-style:italic;">no player events</span>';
+    return`<div class="log-item ${errClass}">
+      <div class="log-top">${srvB}${outB}${errB}${lineupB}${unsyncB}<span class="log-meta">S${rally.set_number}·R${rally.rally_number}</span>
+        <button class="li-undo" onclick="undoRally('${rally.rally_id}')">✕</button>
+      </div>
+      <div class="log-events">${epHtml}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('tab-log').innerHTML=`<div class="stat-card" style="padding:11px"><h3 style="margin-bottom:9px">All Rallies (${S.rallies.length})</h3>
+    <div class="log-list">${logItems||'<div class="empty"><div class="ico">📋</div>No rallies yet</div>'}</div></div>`;
+}
+
+function undoRally(id){
+  S.rallies=S.rallies.filter(r=>r.rally_id!==id);
+  S.events=S.events.filter(e=>e.rally_id!==id);
+  S.unsynced=S.unsynced.filter(u=>u!==id);
+  renderDash();
+}
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
+  };
+});
+
+// ── EXPORT ─────────────────────────────────────────────
+function toCSV(rows){
+  if(!rows.length)return'';
+  const h=Object.keys(rows[0]);
+  return[h.join(','),...rows.map(r=>h.map(k=>`"${(r[k]??'').toString().replace(/"/g,'""')}"`).join(','))].join('\n');
+}
+function dl(c,f){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download=f;a.click();}
+function exportCSV(){
+  if(!S.rallies.length){alert('No rallies to export yet.');return;}
+  const pfx=`${S.opponent.replace(/\s+/g,'-')}_${S.date}`;
+  dl(toCSV(S.rallies),`${pfx}_rallies.csv`);
+  setTimeout(()=>dl(toCSV(S.events),`${pfx}_events.csv`),300);
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(id==='dashboard')renderDash();
+}
+
+initSetup();
+</script>
+</body>
+</html>
